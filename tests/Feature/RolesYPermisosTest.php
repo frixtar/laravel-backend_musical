@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Rol;
 use App\Models\User;
 use Database\Seeders\RolesYPermisosSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -57,5 +58,30 @@ class RolesYPermisosTest extends TestCase
         $this->assertFalse($user->can('editar'));
 
         $this->actingAs($user)->get('/_test/ver')->assertForbidden();
+    }
+
+    public function test_rol_id_no_se_puede_asignar_en_masa(): void
+    {
+        $admin = Rol::where('nombre', Rol::ADMINISTRADOR)->firstOrFail();
+
+        $user = User::create([
+            'name' => 'Intruso',
+            'email' => 'intruso@example.com',
+            'password' => 'secreto-123',
+            'rol_id' => $admin->id,
+        ]);
+
+        $this->assertNull($user->fresh()->rol_id);
+        $this->assertFalse($user->fresh()->esAdministrador());
+    }
+
+    public function test_rol_se_asigna_de_forma_explicita(): void
+    {
+        $user = User::factory()->create();
+        $maestro = Rol::where('nombre', Rol::MAESTRO)->firstOrFail();
+
+        $user->rol()->associate($maestro)->save();
+
+        $this->assertTrue($user->fresh()->esMaestro());
     }
 }

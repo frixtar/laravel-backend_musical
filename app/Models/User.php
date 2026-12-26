@@ -16,13 +16,16 @@ class User extends Authenticatable
     /**
      * The attributes that are mass assignable.
      *
+     * rol_id no se incluye a propósito: asignarlo en masa permitiría a un usuario
+     * darse el rol de administrador desde un formulario. Asígnalo explícitamente
+     * (p. ej. $user->rol()->associate($rol)) solo desde acciones autorizadas.
+     *
      * @var list<string>
      */
     protected $fillable = [
         'name',
         'email',
         'password',
-        'rol_id',
     ];
 
     /**
