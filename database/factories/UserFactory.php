@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Rol;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -39,6 +40,32 @@ class UserFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'email_verified_at' => null,
+        ]);
+    }
+
+    /**
+     * Asigna el rol de administrador al usuario.
+     */
+    public function administrador(): static
+    {
+        return $this->conRol(Rol::ADMINISTRADOR);
+    }
+
+    /**
+     * Asigna el rol de maestro al usuario.
+     */
+    public function maestro(): static
+    {
+        return $this->conRol(Rol::MAESTRO);
+    }
+
+    /**
+     * Asigna el rol indicado (debe existir; ver RolesYPermisosSeeder).
+     */
+    public function conRol(string $nombre): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'rol_id' => Rol::where('nombre', $nombre)->firstOrFail()->id,
         ]);
     }
 }
