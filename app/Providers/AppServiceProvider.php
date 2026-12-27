@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -24,6 +25,16 @@ class AppServiceProvider extends ServiceProvider
             $email = Str::lower((string) $request->input('email'));
 
             return Limit::perMinute(5)->by($email.'|'.$request->ip());
+        });
+
+        // Límite general de la API (grupo "api"): por usuario autenticado con un
+        // token válido o, si no lo hay, por IP. El guard sanctum se consulta
+        // directamente porque este middleware corre antes que auth:sanctum.
+        RateLimiter::for('api', static function (Request $request): Limit {
+            $user = $request->user('sanctum');
+            $key = $user instanceof User ? 'user:'.$user->getKey() : 'ip:'.$request->ip();
+
+            return Limit::perMinute(max(1, (int) config('biblioteca.rate_limit.api_per_minute')))->by($key);
         });
     }
 }

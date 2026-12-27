@@ -42,6 +42,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Límite de peticiones
+    |--------------------------------------------------------------------------
+    |
+    | api_per_minute: peticiones por minuto a la API, por usuario autenticado
+    |                 o por IP si no hay token válido. Login y registro tienen
+    |                 además su propio límite (5/min por email + IP).
+    |
+    */
+
+    'rate_limit' => [
+        'api_per_minute' => (int) env('API_RATE_LIMIT', 120),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Buscador de piezas
     |--------------------------------------------------------------------------
     |

@@ -14,6 +14,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Aplica el limitador "api" (AppServiceProvider) a todas las rutas de routes/api.php.
+        $middleware->throttleApi();
+
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
         ]);

@@ -112,3 +112,7 @@ usuario siguen activas.
 | 403    | Cuenta desactivada con token aún válido         | `{ "message": "Esta cuenta está desactivada." }` |
 | 422    | Validación o credenciales                       | `{ "message": "...", "errors": { "email": ["..."] } }` |
 | 429    | Más de 5 intentos por minuto en login/registro  | `{ "message": "Too Many Attempts." }` |
+| 429    | Más de 120 peticiones por minuto a la API (por usuario, o por IP sin token) | `{ "message": "Too Many Attempts." }` |
+
+Todas las respuestas de la API incluyen `X-RateLimit-Limit` y
+`X-RateLimit-Remaining`; un `429` trae además `Retry-After` (segundos).
