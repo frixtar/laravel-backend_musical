@@ -1,30 +1,33 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Seeders;
 
+use App\Enums\RoleName;
 use App\Models\User;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
 {
-    use WithoutModelEvents;
-
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        $this->call(RolesYPermisosSeeder::class);
+        $this->call(RoleAndPermissionSeeder::class);
 
-        User::factory()->administrador()->create([
-            'name' => 'Administrador',
-            'email' => 'admin@example.com',
-        ]);
+        // Usuarios de demostración con contraseña "password": nunca en producción.
+        if (! app()->environment(['local', 'testing'])) {
+            return;
+        }
 
-        User::factory()->maestro()->create([
-            'name' => 'Maestro',
-            'email' => 'maestro@example.com',
-        ]);
+        foreach (RoleName::cases() as $role) {
+            if (User::where('email', "{$role->value}@example.com")->exists()) {
+                continue;
+            }
+
+            User::factory()->withRole($role)->create([
+                'name' => ucfirst($role->value),
+                'email' => "{$role->value}@example.com",
+            ]);
+        }
     }
 }

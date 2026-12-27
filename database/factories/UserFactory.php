@@ -1,8 +1,10 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Factories;
 
-use App\Models\Rol;
+use App\Enums\RoleName;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -13,14 +15,9 @@ use Illuminate\Support\Str;
  */
 class UserFactory extends Factory
 {
-    /**
-     * The current password being used by the factory.
-     */
     protected static ?string $password;
 
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array
@@ -30,43 +27,32 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
+            'is_active' => true,
             'remember_token' => Str::random(10),
         ];
     }
 
-    /**
-     * Indicate that the model's email address should be unverified.
-     */
     public function unverified(): static
     {
-        return $this->state(fn (array $attributes) => [
+        return $this->state(fn (array $attributes): array => [
             'email_verified_at' => null,
         ]);
     }
 
-    /**
-     * Asigna el rol de administrador al usuario.
-     */
-    public function administrador(): static
+    public function inactive(): static
     {
-        return $this->conRol(Rol::ADMINISTRADOR);
-    }
-
-    /**
-     * Asigna el rol de maestro al usuario.
-     */
-    public function maestro(): static
-    {
-        return $this->conRol(Rol::MAESTRO);
-    }
-
-    /**
-     * Asigna el rol indicado (debe existir; ver RolesYPermisosSeeder).
-     */
-    public function conRol(string $nombre): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'rol_id' => Rol::where('nombre', $nombre)->firstOrFail()->id,
+        return $this->state(fn (array $attributes): array => [
+            'is_active' => false,
         ]);
+    }
+
+    /**
+     * Asigna un rol de Spatie tras crear el usuario (requiere RoleAndPermissionSeeder).
+     */
+    public function withRole(RoleName $role): static
+    {
+        return $this->afterCreating(function (User $user) use ($role): void {
+            $user->assignRole($role->value);
+        });
     }
 }
