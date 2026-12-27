@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace App\Models;
 
-use App\Enums\PermissionName;
 use App\Enums\PieceStatus;
-use Illuminate\Database\Eloquent\Attributes\Scope;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -105,32 +102,6 @@ class Piece extends Model
     public function isOwnedBy(User $user): bool
     {
         return $this->created_by === $user->id;
-    }
-
-    /**
-     * Piezas que el usuario puede ver: las publicadas, las suyas y, si revisa o
-     * edita cualquier pieza (piece:update-any / piece:approve), todas.
-     * Debe mantenerse alineado con PiecePolicy::view().
-     *
-     * @param  Builder<Piece>  $query
-     */
-    #[Scope]
-    protected function visibleTo(Builder $query, User $user): void
-    {
-        if (! $user->checkPermissionTo(PermissionName::PieceView->value)) {
-            $query->whereRaw('1 = 0');
-
-            return;
-        }
-
-        if ($user->hasAnyPermission([PermissionName::PieceUpdateAny->value, PermissionName::PieceApprove->value])) {
-            return;
-        }
-
-        $query->where(function (Builder $visible) use ($user): void {
-            $visible->where('status', PieceStatus::Published->value)
-                ->orWhere('created_by', $user->id);
-        });
     }
 
     /**

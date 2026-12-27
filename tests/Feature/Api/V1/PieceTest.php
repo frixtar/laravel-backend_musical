@@ -233,12 +233,19 @@ class PieceTest extends TestCase
             ->assertJsonPath('data.0.title', 'Zzvis publicada')
             ->assertJsonPath('data.0.abilities.update', false);
 
+        // El autor puede abrir su borrador, pero el listado (Fase B3) solo muestra
+        // publicadas a quien no tiene piece:approve, aunque pida status=draft.
         Sanctum::actingAs($owner);
         $this->getJson("/api/v1/pieces/{$draft->uuid}")->assertOk();
-        $this->getJson('/api/v1/pieces?search=zzvis')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/pieces?q=zzvis')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/pieces?q=zzvis&status=draft')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.status', 'published');
 
         Sanctum::actingAs($this->userWithRole(RoleName::Librarian));
-        $this->getJson('/api/v1/pieces?search=zzvis&status=draft')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/pieces?q=zzvis')->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson('/api/v1/pieces?q=zzvis&status=draft')->assertOk()->assertJsonCount(1, 'data');
     }
 
     public function test_filters_by_relations(): void

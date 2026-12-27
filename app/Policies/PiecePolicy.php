@@ -23,7 +23,8 @@ class PiecePolicy
 
     /**
      * Publicadas: cualquiera con piece:view. No publicadas: el autor o quien
-     * revisa/edita cualquier pieza. Debe coincidir con Piece::visibleTo().
+     * revisa/edita cualquier pieza. El listado (SearchPiecesAction) es más
+     * estricto: sin piece:approve solo muestra piezas publicadas.
      */
     public function view(User $user, Piece $piece): bool
     {
