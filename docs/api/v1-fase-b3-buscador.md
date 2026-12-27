@@ -2,7 +2,8 @@
 
 Base URL: `/api/v1` · Autenticación: Bearer de Sanctum, cuenta activa, permiso
 `piece:view`. Reemplaza la sección `GET /pieces` de la
-[Fase B2](v1-fase-b2-catalogo-piezas.md); el resto de B2 no cambia.
+[Fase B2](v1-fase-b2-catalogo-piezas.md); el resto de B2 no cambia. Moderación,
+administración y caché: [Fase B4](v1-fase-b4-moderacion-admin.md).
 
 ## GET /pieces
 
