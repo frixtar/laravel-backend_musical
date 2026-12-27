@@ -24,17 +24,19 @@ final class SyncUserRolesAction
      */
     public function execute(User $target, array $roles, User $actor): User
     {
-        $removesAdmin = $target->hasRole(RoleName::Admin->value)
-            && ! in_array(RoleName::Admin, $roles, true);
+        $keepsAdmin = in_array(RoleName::Admin, $roles, true);
 
-        if ($removesAdmin && $target->is($actor)) {
+        if (! $keepsAdmin && $target->is($actor) && $target->hasRole(RoleName::Admin->value)) {
             throw ValidationException::withMessages([
                 'roles' => 'No puedes quitarte tu propio rol de administrador.',
             ]);
         }
 
-        return DB::transaction(function () use ($target, $roles, $removesAdmin): User {
-            if ($removesAdmin) {
+        return DB::transaction(function () use ($target, $roles, $keepsAdmin): User {
+            // Se decide con el estado releído bajo el candado, no con el modelo de la ruta.
+            $this->ensureAnotherActiveAdmin->lock($target);
+
+            if (! $keepsAdmin && $target->hasRole(RoleName::Admin->value)) {
                 $this->ensureAnotherActiveAdmin->check(
                     $target,
                     'roles',

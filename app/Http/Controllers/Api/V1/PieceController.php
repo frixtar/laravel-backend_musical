@@ -69,11 +69,11 @@ class PieceController extends Controller
         return new PieceResource($piece->load(self::DETAIL_RELATIONS));
     }
 
-    public function destroy(Piece $piece, DeletePieceAction $action): Response
+    public function destroy(Request $request, Piece $piece, DeletePieceAction $action): Response
     {
         Gate::authorize('delete', $piece);
 
-        $action->execute($piece);
+        $action->execute($this->user($request), $piece);
 
         return response()->noContent();
     }

@@ -29,11 +29,12 @@ final class ApprovePieceAction
                 throw new InvalidPieceTransitionException($locked->status, PieceStatus::Published);
             }
 
-            $piece->status = PieceStatus::Published;
-            $piece->approved_by = $moderator->id;
-            $piece->save();
+            // Se guarda la instancia bloqueada: el modelo de la ruta puede estar desfasado.
+            $locked->status = PieceStatus::Published;
+            $locked->approved_by = $moderator->id;
+            $locked->save();
 
-            return $piece;
+            return $locked;
         });
     }
 }

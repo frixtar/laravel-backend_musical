@@ -28,11 +28,12 @@ final class ArchivePieceAction
                 throw new InvalidPieceTransitionException($locked->status, PieceStatus::Archived);
             }
 
-            $piece->status = PieceStatus::Archived;
-            $piece->approved_by = $moderator->id;
-            $piece->save();
+            // Se guarda la instancia bloqueada: el modelo de la ruta puede estar desfasado.
+            $locked->status = PieceStatus::Archived;
+            $locked->approved_by = $moderator->id;
+            $locked->save();
 
-            return $piece;
+            return $locked;
         });
     }
 }

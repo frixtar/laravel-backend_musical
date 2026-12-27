@@ -9,6 +9,7 @@ use App\Models\Piece;
 use App\Models\PieceFile;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -17,9 +18,16 @@ use Throwable;
 /**
  * Guarda el archivo en el disco configurado (biblioteca.files.disk) con visibilidad
  * privada y registra sus datos en piece_files. Si el registro falla, borra el archivo.
+ *
+ * El archivo se guarda antes de bloquear la pieza (la escritura en disco puede ser
+ * lenta). El registro se inserta solo tras releer la pieza bloqueada y reautorizar:
+ * si entretanto se publicó y el autor ya no puede editarla, se rechaza y se borra
+ * el archivo guardado.
  */
 final class UploadPieceFileAction
 {
+    public function __construct(private readonly LockPieceForWrite $lockPiece) {}
+
     public function execute(
         Piece $piece,
         User $user,
@@ -52,7 +60,13 @@ final class UploadPieceFileAction
             ]);
             $file->piece_id = $piece->id;
             $file->uploaded_by = $user->id;
-            $file->save();
+
+            $piece = DB::transaction(function () use ($user, $piece, $file): Piece {
+                $locked = $this->lockPiece->execute($user, $piece, 'uploadFile');
+                $file->save();
+
+                return $locked;
+            });
         } catch (Throwable $exception) {
             Storage::disk($disk)->delete($path);
 
