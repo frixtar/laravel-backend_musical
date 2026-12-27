@@ -61,6 +61,14 @@ class PiecePolicy
     }
 
     /**
+     * Archivar es una decisión editorial: mismo permiso que aprobar.
+     */
+    public function archive(User $user, Piece $piece): bool
+    {
+        return $this->has($user, PermissionName::PieceApprove);
+    }
+
+    /**
      * Subir archivos equivale a editar la pieza.
      */
     public function uploadFile(User $user, Piece $piece): bool

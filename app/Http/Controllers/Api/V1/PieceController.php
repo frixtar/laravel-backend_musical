@@ -26,7 +26,7 @@ class PieceController extends Controller
     /**
      * Relaciones del detalle.
      */
-    private const DETAIL_RELATIONS = ['genre.parent', 'composers', 'instruments', 'tags', 'files', 'creator', 'approver'];
+    public const DETAIL_RELATIONS = ['genre.parent', 'composers', 'instruments', 'tags', 'files', 'creator', 'approver'];
 
     /**
      * Buscador: texto completo + trigramas y filtros facetados (SearchPiecesAction).

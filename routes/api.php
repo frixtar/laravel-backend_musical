@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\GenreController;
 use App\Http\Controllers\Api\V1\InstrumentController;
 use App\Http\Controllers\Api\V1\PieceController;
 use App\Http\Controllers\Api\V1\PieceFileController;
+use App\Http\Controllers\Api\V1\PieceModerationController;
 use App\Http\Controllers\Api\V1\TagController;
 use Illuminate\Support\Facades\Route;
 
@@ -41,6 +42,14 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
         // Piezas: la autorización fina (propiedad, estado) la resuelve PiecePolicy.
         Route::apiResource('pieces', PieceController::class);
+
+        // Flujo editorial: requiere piece:approve (PiecePolicy::approve / ::archive).
+        Route::patch('pieces/{piece}/approve', [PieceModerationController::class, 'approve'])
+            ->middleware('can:approve,piece')
+            ->name('pieces.approve');
+        Route::patch('pieces/{piece}/archive', [PieceModerationController::class, 'archive'])
+            ->middleware('can:archive,piece')
+            ->name('pieces.archive');
 
         Route::post('pieces/{piece}/files', [PieceFileController::class, 'store'])->name('pieces.files.store');
 
