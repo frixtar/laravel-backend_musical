@@ -6,6 +6,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -57,6 +58,17 @@ class PieceFile extends Model
             'is_public' => 'boolean',
             'file_size_bytes' => 'integer',
         ];
+    }
+
+    /**
+     * Nombre de descarga legible a partir de la etiqueta y la extensión guardada.
+     */
+    public function downloadName(): string
+    {
+        $base = Str::slug($this->label) ?: 'archivo';
+        $extension = pathinfo($this->file_path, PATHINFO_EXTENSION);
+
+        return $extension === '' ? $base : $base.'.'.$extension;
     }
 
     /**

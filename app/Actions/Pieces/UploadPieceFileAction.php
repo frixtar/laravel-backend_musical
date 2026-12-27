@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Pieces;
+
+use App\Enums\PieceFileType;
+use App\Models\Piece;
+use App\Models\PieceFile;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Guarda el archivo en el disco configurado (biblioteca.files.disk) con visibilidad
+ * privada y registra sus datos en piece_files. Si el registro falla, borra el archivo.
+ */
+final class UploadPieceFileAction
+{
+    public function execute(
+        Piece $piece,
+        User $user,
+        UploadedFile $upload,
+        PieceFileType $type,
+        string $label,
+        bool $isPublic,
+    ): PieceFile {
+        $disk = (string) config('biblioteca.files.disk');
+
+        // Nombre aleatorio: nunca se usa el nombre que envía el cliente. La extensión
+        // ya está validada contra la lista blanca del tipo de archivo.
+        $name = Str::random(40).'.'.strtolower($upload->getClientOriginalExtension());
+        $path = $upload->storeAs("pieces/{$piece->uuid}", $name, ['disk' => $disk]);
+
+        if ($path === false) {
+            throw new RuntimeException('No se pudo guardar el archivo en el disco '.$disk.'.');
+        }
+
+        try {
+            $file = new PieceFile([
+                'file_type' => $type->value,
+                'label' => $label,
+                'disk' => $disk,
+                'file_path' => $path,
+                // MIME detectado por el contenido, no el declarado por el cliente.
+                'mime_type' => $upload->getMimeType() ?? 'application/octet-stream',
+                'file_size_bytes' => (int) $upload->getSize(),
+                'is_public' => $isPublic,
+            ]);
+            $file->piece_id = $piece->id;
+            $file->uploaded_by = $user->id;
+            $file->save();
+        } catch (Throwable $exception) {
+            Storage::disk($disk)->delete($path);
+
+            throw $exception;
+        }
+
+        return $file->setRelation('piece', $piece);
+    }
+}

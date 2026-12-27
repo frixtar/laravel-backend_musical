@@ -31,7 +31,7 @@ class PieceController extends Controller
     /**
      * Relaciones del detalle.
      */
-    private const DETAIL_RELATIONS = ['genre.parent', 'composers', 'instruments', 'tags', 'creator', 'approver'];
+    private const DETAIL_RELATIONS = ['genre.parent', 'composers', 'instruments', 'tags', 'files', 'creator', 'approver'];
 
     public function index(IndexPieceRequest $request): AnonymousResourceCollection
     {

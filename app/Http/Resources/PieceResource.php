@@ -40,6 +40,7 @@ class PieceResource extends JsonResource
             'composers' => ComposerResource::collection($this->whenLoaded('composers')),
             'instruments' => InstrumentResource::collection($this->whenLoaded('instruments')),
             'tags' => TagResource::collection($this->whenLoaded('tags')),
+            'files' => PieceFileResource::collection($this->whenLoaded('files')),
             'files_count' => $this->whenCounted('files'),
             'created_by' => $this->whenLoaded('creator', fn (): array => $this->userSummary($this->creator)),
             'approved_by' => $this->whenLoaded('approver', fn (): ?array => $this->userSummary($this->approver)),

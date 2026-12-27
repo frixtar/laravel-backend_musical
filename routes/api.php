@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\ComposerController;
 use App\Http\Controllers\Api\V1\GenreController;
 use App\Http\Controllers\Api\V1\InstrumentController;
 use App\Http\Controllers\Api\V1\PieceController;
+use App\Http\Controllers\Api\V1\PieceFileController;
 use App\Http\Controllers\Api\V1\TagController;
 use Illuminate\Support\Facades\Route;
 
@@ -39,5 +40,19 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
 
         // Piezas: la autorización fina (propiedad, estado) la resuelve PiecePolicy.
         Route::apiResource('pieces', PieceController::class);
+
+        Route::post('pieces/{piece}/files', [PieceFileController::class, 'store'])->name('pieces.files.store');
     });
+
+    // Descarga: pública para archivos públicos de piezas publicadas; en otro caso
+    // el controlador exige un token Sanctum válido de una cuenta activa.
+    Route::get('pieces/{piece}/files/{file}/download', [PieceFileController::class, 'download'])
+        ->scopeBindings()
+        ->middleware('throttle:60,1')
+        ->name('pieces.files.download');
+
+    // Entrega controlada para discos locales, solo con URL firmada y vigente.
+    Route::get('files/{file}/stream', [PieceFileController::class, 'stream'])
+        ->middleware(['signed', 'throttle:60,1'])
+        ->name('files.stream');
 });
