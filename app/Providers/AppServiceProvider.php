@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -20,6 +21,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Fuera de producción, los N+1 (lazy loading) y las lecturas de columnas no
+        // seleccionadas lanzan excepción, así los detectan los tests y el desarrollo.
+        Model::preventLazyLoading(! $this->app->isProduction());
+        Model::preventAccessingMissingAttributes(! $this->app->isProduction());
+
         // Limita los intentos de login/registro por email + IP para frenar fuerza bruta.
         RateLimiter::for('auth', static function (Request $request): Limit {
             $email = Str::lower((string) $request->input('email'));
