@@ -132,6 +132,9 @@ Solo `full_name` es obligatorio. Años entre 500 y el actual; `death_year ≥ bi
 
 ### GET /pieces
 
+> **Reemplazado en la [Fase B3](v1-fase-b3-buscador.md)** (parámetro `q`, filtros
+> facetados y listado limitado a piezas publicadas sin `piece:approve`).
+
 Filtros opcionales: `search` (título, parcial), `status`
 (`draft|pending_review|published|archived`), `genre_id`, `composer_id`,
 `instrument_id`, `tag_id`, `per_page` (1–100, por defecto 20). Orden: más
