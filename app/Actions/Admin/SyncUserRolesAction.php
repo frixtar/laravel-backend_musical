@@ -11,10 +11,12 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Reemplaza los roles de un usuario. Impide quedarse sin administradores:
- * nadie puede quitarse su propio rol admin ni quitárselo al último admin.
+ * nadie puede quitarse su propio rol admin ni quitárselo al último admin activo.
  */
 final class SyncUserRolesAction
 {
+    public function __construct(private readonly EnsureAnotherActiveAdmin $ensureAnotherActiveAdmin) {}
+
     /**
      * @param  list<RoleName>  $roles
      *
@@ -33,18 +35,11 @@ final class SyncUserRolesAction
 
         return DB::transaction(function () use ($target, $roles, $removesAdmin): User {
             if ($removesAdmin) {
-                // Bloquea las filas de administradores para que dos peticiones
-                // simultáneas no dejen el sistema sin ninguno.
-                $admins = User::query()
-                    ->whereHas('roles', fn ($query) => $query->where('name', RoleName::Admin->value))
-                    ->lockForUpdate()
-                    ->pluck('id');
-
-                if ($admins->count() <= 1) {
-                    throw ValidationException::withMessages([
-                        'roles' => 'No se puede quitar el rol de administrador al último administrador.',
-                    ]);
-                }
+                $this->ensureAnotherActiveAdmin->check(
+                    $target,
+                    'roles',
+                    'No se puede quitar el rol de administrador al último administrador activo.',
+                );
             }
 
             $target->syncRoles(array_map(static fn (RoleName $role): string => $role->value, $roles));

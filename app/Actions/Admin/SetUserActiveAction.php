@@ -11,11 +11,15 @@ use Illuminate\Validation\ValidationException;
 /**
  * Activa o desactiva una cuenta. Al desactivarla revoca todos sus tokens, así
  * la sesión se corta de inmediato y no solo en la siguiente comprobación.
+ * Nunca deja el sistema sin un administrador activo.
  */
 final class SetUserActiveAction
 {
+    public function __construct(private readonly EnsureAnotherActiveAdmin $ensureAnotherActiveAdmin) {}
+
     /**
-     * @throws ValidationException si el administrador intenta desactivarse a sí mismo
+     * @throws ValidationException si el usuario intenta desactivarse a sí mismo
+     *                             o si es el último administrador activo
      */
     public function execute(User $target, bool $active, User $actor): User
     {
@@ -26,6 +30,14 @@ final class SetUserActiveAction
         }
 
         return DB::transaction(function () use ($target, $active): User {
+            if (! $active) {
+                $this->ensureAnotherActiveAdmin->check(
+                    $target,
+                    'is_active',
+                    'No se puede desactivar al último administrador activo.',
+                );
+            }
+
             $target->is_active = $active;
             $target->save();
 

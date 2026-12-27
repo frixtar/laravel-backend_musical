@@ -155,4 +155,81 @@ class AdminUserTest extends TestCase
             ->assertJsonValidationErrors('roles');
         $this->assertTrue($this->admin->fresh()->hasRole(RoleName::Admin->value));
     }
+
+    public function test_last_active_admin_cannot_be_deactivated(): void
+    {
+        $this->leaveOnlyAdmin($this->admin);
+        $this->actingAsManager();
+
+        $this->patchJson("/api/v1/admin/users/{$this->admin->id}/status", ['is_active' => false])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('is_active');
+
+        $this->assertTrue($this->admin->fresh()->is_active);
+    }
+
+    public function test_an_admin_can_be_deactivated_while_another_active_admin_remains(): void
+    {
+        $otherAdmin = User::factory()->withRole(RoleName::Admin)->create();
+
+        $this->patchJson("/api/v1/admin/users/{$otherAdmin->id}/status", ['is_active' => false])
+            ->assertOk()
+            ->assertJsonPath('data.is_active', false);
+    }
+
+    public function test_inactive_admins_do_not_count_as_remaining_admins(): void
+    {
+        $this->leaveOnlyAdmin($this->admin);
+        $inactiveAdmin = User::factory()->withRole(RoleName::Admin)->create();
+        $inactiveAdmin->forceFill(['is_active' => false])->save();
+        $this->actingAsManager();
+
+        $this->putJson("/api/v1/admin/users/{$this->admin->id}/roles", ['roles' => ['reader']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('roles');
+        $this->assertTrue($this->admin->fresh()->hasRole(RoleName::Admin->value));
+    }
+
+    public function test_users_without_user_manage_cannot_change_status_or_roles(): void
+    {
+        $target = User::factory()->withRole(RoleName::Reader)->create();
+        Sanctum::actingAs(User::factory()->withRole(RoleName::Librarian)->create());
+
+        $this->patchJson("/api/v1/admin/users/{$target->id}/status", ['is_active' => false])->assertForbidden();
+        $this->putJson("/api/v1/admin/users/{$target->id}/roles", ['roles' => ['admin']])->assertForbidden();
+
+        $this->assertTrue($target->fresh()->is_active);
+        $this->assertFalse($target->fresh()->hasRole(RoleName::Admin->value));
+    }
+
+    public function test_inactive_admin_cannot_use_admin_endpoints(): void
+    {
+        $this->admin->forceFill(['is_active' => false])->save();
+
+        $this->getJson('/api/v1/admin/users')->assertForbidden();
+    }
+
+    /**
+     * Deja a $admin como único usuario con rol admin en la base de tests.
+     */
+    private function leaveOnlyAdmin(User $admin): void
+    {
+        DB::table('model_has_roles')
+            ->where('role_id', DB::table('roles')->where('name', RoleName::Admin->value)->value('id'))
+            ->where('model_id', '!=', $admin->id)
+            ->delete();
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
+    /**
+     * Gestor con user:manage directo y sin rol admin.
+     */
+    private function actingAsManager(): User
+    {
+        $manager = User::factory()->create();
+        $manager->givePermissionTo(PermissionName::UserManage->value);
+        Sanctum::actingAs($manager);
+
+        return $manager;
+    }
 }
