@@ -24,4 +24,22 @@ return [
         'download_ttl_minutes' => (int) env('PIECE_FILES_URL_TTL', 10),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Buscador de piezas
+    |--------------------------------------------------------------------------
+    |
+    | text_config: configuración de text search de PostgreSQL usada tanto al
+    |              construir search_vector como al consultar. Si se cambia,
+    |              hay que ejecutar `php artisan pieces:reindex`.
+    | trigram_threshold: similitud mínima (pg_trgm) del título para el respaldo
+    |              por trigramas cuando el texto completo no encuentra la pieza.
+    |
+    */
+
+    'search' => [
+        'text_config' => env('PIECE_SEARCH_CONFIG', 'spanish'),
+        'trigram_threshold' => (float) env('PIECE_SEARCH_TRIGRAM_THRESHOLD', 0.25),
+    ],
+
 ];

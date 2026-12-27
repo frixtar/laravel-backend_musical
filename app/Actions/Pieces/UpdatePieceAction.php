@@ -13,6 +13,7 @@ final class UpdatePieceAction
     public function __construct(
         private readonly ResolvePieceStatus $resolveStatus,
         private readonly SyncPieceRelationsAction $syncRelations,
+        private readonly UpdatePieceSearchVectorAction $updateSearchVector,
     ) {}
 
     public function execute(User $user, Piece $piece, PieceData $data): Piece
@@ -23,6 +24,7 @@ final class UpdatePieceAction
             $piece->save();
 
             $this->syncRelations->execute($piece, $data);
+            $this->updateSearchVector->execute($piece);
 
             return $piece;
         });
