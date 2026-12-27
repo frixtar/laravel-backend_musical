@@ -108,8 +108,10 @@ Filtros: `search` (nombre o email, parcial, sin distinguir mayúsculas),
 
 Respuesta `200` con el usuario (forma de arriba). Al **desactivar**, se revocan
 todos sus tokens: su sesión se cierra de inmediato y no puede volver a iniciar
-sesión hasta que se reactive. Un administrador no puede desactivarse a sí mismo
-(`422` en `is_active`).
+sesión hasta que se reactive. Errores `422` en `is_active`:
+
+- desactivarse a uno mismo;
+- desactivar al último administrador activo.
 
 ### PUT /admin/users/{id}/roles
 
@@ -122,7 +124,7 @@ usuario y sus permisos ya recalculados. Errores `422` en `roles`:
 
 - rol desconocido o repetido;
 - quitarse a uno mismo el rol `admin`;
-- quitar el rol `admin` al último administrador.
+- quitar el rol `admin` al último administrador activo (los inactivos no cuentan).
 
 ---
 
