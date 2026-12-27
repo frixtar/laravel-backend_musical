@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Enums\PermissionName;
 use App\Enums\PieceStatus;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -83,7 +86,51 @@ class Piece extends Model
             'metadata' => 'array',
             'composition_year' => 'integer',
             'duration_seconds' => 'integer',
+            'genre_id' => 'integer',
+            'created_by' => 'integer',
+            'approved_by' => 'integer',
         ];
+    }
+
+    /**
+     * Estados en los que el autor (permiso *-own) todavía puede editar o eliminar la pieza.
+     *
+     * @return list<PieceStatus>
+     */
+    public static function ownerEditableStatuses(): array
+    {
+        return [PieceStatus::Draft, PieceStatus::PendingReview];
+    }
+
+    public function isOwnedBy(User $user): bool
+    {
+        return $this->created_by === $user->id;
+    }
+
+    /**
+     * Piezas que el usuario puede ver: las publicadas, las suyas y, si revisa o
+     * edita cualquier pieza (piece:update-any / piece:approve), todas.
+     * Debe mantenerse alineado con PiecePolicy::view().
+     *
+     * @param  Builder<Piece>  $query
+     */
+    #[Scope]
+    protected function visibleTo(Builder $query, User $user): void
+    {
+        if (! $user->checkPermissionTo(PermissionName::PieceView->value)) {
+            $query->whereRaw('1 = 0');
+
+            return;
+        }
+
+        if ($user->hasAnyPermission([PermissionName::PieceUpdateAny->value, PermissionName::PieceApprove->value])) {
+            return;
+        }
+
+        $query->where(function (Builder $visible) use ($user): void {
+            $visible->where('status', PieceStatus::Published->value)
+                ->orWhere('created_by', $user->id);
+        });
     }
 
     /**
@@ -130,7 +177,8 @@ class Piece extends Model
      */
     public function files(): HasMany
     {
-        return $this->hasMany(PieceFile::class);
+        // chaperone(): cada archivo cargado recibe esta pieza como relación inversa sin consultas extra.
+        return $this->hasMany(PieceFile::class)->chaperone();
     }
 
     /**

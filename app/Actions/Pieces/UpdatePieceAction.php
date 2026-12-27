@@ -1,0 +1,30 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions\Pieces;
+
+use App\Models\Piece;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+final class UpdatePieceAction
+{
+    public function __construct(
+        private readonly ResolvePieceStatus $resolveStatus,
+        private readonly SyncPieceRelationsAction $syncRelations,
+    ) {}
+
+    public function execute(User $user, Piece $piece, PieceData $data): Piece
+    {
+        return DB::transaction(function () use ($user, $piece, $data): Piece {
+            $piece->fill($data->attributes);
+            $this->resolveStatus->apply($piece, $user, $data->status);
+            $piece->save();
+
+            $this->syncRelations->execute($piece, $data);
+
+            return $piece;
+        });
+    }
+}

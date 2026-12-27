@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ComposerController;
 use App\Http\Controllers\Api\V1\GenreController;
 use App\Http\Controllers\Api\V1\InstrumentController;
+use App\Http\Controllers\Api\V1\PieceController;
 use App\Http\Controllers\Api\V1\TagController;
 use Illuminate\Support\Facades\Route;
 
@@ -35,5 +36,8 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
             Route::get($uri, [$controller, 'index'])->middleware('can:piece:view')->name($uri.'.index');
             Route::post($uri, [$controller, 'store'])->middleware('can:piece:create')->name($uri.'.store');
         }
+
+        // Piezas: la autorización fina (propiedad, estado) la resuelve PiecePolicy.
+        Route::apiResource('pieces', PieceController::class);
     });
 });
