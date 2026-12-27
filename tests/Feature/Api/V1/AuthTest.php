@@ -128,6 +128,41 @@ class AuthTest extends TestCase
         $this->postJson('/api/v1/auth/register', $payload)->assertTooManyRequests();
     }
 
+    /**
+     * Regresión: ni un email nuevo ni un token propio (el registro entrega uno a
+     * cualquiera) reinician el tope por IP de login + registro.
+     */
+    public function test_ip_budget_on_register_and_login_survives_new_emails_and_tokens(): void
+    {
+        config(['biblioteca.rate_limit.auth_per_ip_per_minute' => 3]);
+        $token = null;
+
+        for ($i = 1; $i <= 3; $i++) {
+            $request = $token === null ? $this : $this->withToken($token);
+            $token = $request->postJson('/api/v1/auth/register', $this->registration("ip{$i}@example.com"))
+                ->assertCreated()
+                ->json('meta.token');
+            $this->app['auth']->forgetGuards();
+        }
+
+        $this->withToken($token)
+            ->postJson('/api/v1/auth/register', $this->registration('ip4@example.com'))
+            ->assertTooManyRequests();
+        $this->withToken($token)
+            ->postJson('/api/v1/auth/login', ['email' => 'ip1@example.com', 'password' => 'secreta123'])
+            ->assertTooManyRequests();
+
+        $this->assertDatabaseMissing('users', ['email' => 'ip4@example.com']);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function registration(string $email): array
+    {
+        return ['name' => 'Usuario IP', 'email' => $email, 'password' => 'secreta123', 'password_confirmation' => 'secreta123'];
+    }
+
     public function test_login_token_expires_after_configured_lifetime(): void
     {
         config(['sanctum.expiration' => 60]);

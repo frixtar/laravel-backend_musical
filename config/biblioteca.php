@@ -48,11 +48,15 @@ return [
     | api_per_minute: peticiones por minuto a la API, por usuario autenticado
     |                 o por IP si no hay token válido. Login y registro tienen
     |                 además su propio límite (5/min por email + IP).
+    | auth_per_ip_per_minute: tope de login + registro por IP, se envíe o no
+    |                 token. Tenerlo en cuenta si muchos usuarios comparten IP
+    |                 (NAT) y configurar trustProxies detrás de un proxy.
     |
     */
 
     'rate_limit' => [
         'api_per_minute' => (int) env('API_RATE_LIMIT', 120),
+        'auth_per_ip_per_minute' => (int) env('AUTH_IP_RATE_LIMIT', 20),
     ],
 
     /*

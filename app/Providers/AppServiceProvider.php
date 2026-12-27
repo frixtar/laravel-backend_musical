@@ -26,11 +26,18 @@ class AppServiceProvider extends ServiceProvider
         Model::preventLazyLoading(! $this->app->isProduction());
         Model::preventAccessingMissingAttributes(! $this->app->isProduction());
 
-        // Limita los intentos de login/registro por email + IP para frenar fuerza bruta.
-        RateLimiter::for('auth', static function (Request $request): Limit {
+        // Login/registro: 5/min por email + IP frena la fuerza bruta contra una cuenta,
+        // y un tope solo por IP impide esquivarlo cambiando de email. Este tope no
+        // depende del token: el limitador "api" cuenta por usuario si la petición trae
+        // un token válido, y el registro abierto entrega uno a cualquiera.
+        RateLimiter::for('auth', static function (Request $request): array {
             $email = Str::lower((string) $request->input('email'));
 
-            return Limit::perMinute(5)->by($email.'|'.$request->ip());
+            return [
+                Limit::perMinute(5)->by('email:'.$email.'|'.$request->ip()),
+                Limit::perMinute(max(1, (int) config('biblioteca.rate_limit.auth_per_ip_per_minute')))
+                    ->by('ip:'.$request->ip()),
+            ];
         });
 
         // Límite general de la API (grupo "api"): por usuario autenticado con un

@@ -21,6 +21,12 @@ class StorePieceRequest extends FormRequest
     private const MAX_METADATA_JSON_LENGTH = 20000;
 
     /**
+     * Máximo de elementos por relación. Fuente única para la regla max del array
+     * y para omitir las reglas por elemento cuando se supera.
+     */
+    private const MAX_RELATION_ITEMS = ['composers' => 50, 'instruments' => 100, 'tags' => 50];
+
+    /**
      * PiecePolicy::create, antes de validar: sin permiso responde 403, no 422.
      */
     public function authorize(): bool
@@ -50,8 +56,9 @@ class StorePieceRequest extends FormRequest
     public function rules(): array
     {
         $maxYear = (int) now()->format('Y');
+        $max = self::MAX_RELATION_ITEMS;
 
-        return [
+        $rules = [
             'title' => $this->titleRules(),
             'subtitle' => ['sometimes', 'nullable', 'string', 'max:255'],
             'catalog_number' => ['sometimes', 'nullable', 'string', 'max:100'],
@@ -63,20 +70,37 @@ class StorePieceRequest extends FormRequest
             'genre_id' => ['sometimes', 'nullable', 'integer', 'exists:genres,id'],
             'metadata' => ['sometimes', 'array', $this->metadataIsObject()],
 
-            'composers' => ['sometimes', 'array', 'max:50'],
+            'composers' => ['sometimes', 'array', 'max:'.$max['composers']],
             'composers.*' => ['array:id,contribution_role'],
             'composers.*.id' => ['required', 'integer', 'exists:composers,id'],
             'composers.*.contribution_role' => ['sometimes', 'string', 'max:50'],
 
-            'instruments' => ['sometimes', 'array', 'max:100'],
+            'instruments' => ['sometimes', 'array', 'max:'.$max['instruments']],
             'instruments.*' => ['array:id,quantity,is_solo'],
             'instruments.*.id' => ['required', 'integer', 'distinct', 'exists:instruments,id'],
             'instruments.*.quantity' => ['sometimes', 'integer', 'between:1,32767'],
             'instruments.*.is_solo' => ['sometimes', 'boolean'],
 
-            'tags' => ['sometimes', 'array', 'max:50'],
+            'tags' => ['sometimes', 'array', 'max:'.$max['tags']],
             'tags.*' => ['integer', 'distinct', 'exists:tags,id'],
         ];
+
+        // Laravel valida cada elemento aunque el array ya haya fallado su max, con
+        // una consulta exists por elemento. Si el array supera su máximo se devuelve
+        // solo el error del propio array, sin trabajo por elemento.
+        foreach ($max as $field => $limit) {
+            $items = $this->input($field);
+
+            if (is_array($items) && count($items) > $limit) {
+                foreach (array_keys($rules) as $key) {
+                    if (str_starts_with($key, $field.'.')) {
+                        unset($rules[$key]);
+                    }
+                }
+            }
+        }
+
+        return $rules;
     }
 
     /**

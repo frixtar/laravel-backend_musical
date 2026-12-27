@@ -287,6 +287,47 @@ class PieceTest extends TestCase
         $this->assertSame($withOne, $countQueries());
     }
 
+    /**
+     * Regresión: un array por encima de su máximo se rechaza sin una consulta
+     * exists por elemento (antes: una por elemento, miles por petición).
+     */
+    public function test_oversized_relation_arrays_fail_without_per_element_queries(): void
+    {
+        $owner = $this->userWithRole(RoleName::Collaborator);
+        Sanctum::actingAs($owner);
+        $draft = $this->makePiece($owner);
+
+        $relationQueries = 0;
+        DB::listen(function ($query) use (&$relationQueries): void {
+            if (preg_match('/from "(composers|instruments|tags)"/', $query->sql) === 1) {
+                $relationQueries++;
+            }
+        });
+
+        $oversized = [
+            'composers' => array_map(static fn (int $i): array => ['id' => 900000 + $i], range(1, 51)),
+            'instruments' => array_map(static fn (int $i): array => ['id' => 900000 + $i], range(1, 101)),
+            'tags' => range(900001, 900051),
+        ];
+
+        $created = $this->postJson('/api/v1/pieces', ['title' => 'Demasiadas relaciones'] + $oversized)
+            ->assertUnprocessable();
+        $updated = $this->patchJson("/api/v1/pieces/{$draft->uuid}", $oversized)
+            ->assertUnprocessable();
+
+        foreach ([$created, $updated] as $response) {
+            $errors = array_keys($response->json('errors'));
+            sort($errors);
+            $this->assertSame(['composers', 'instruments', 'tags'], $errors);
+        }
+        $this->assertSame(0, $relationQueries);
+
+        // Dentro del máximo, cada elemento se sigue validando.
+        $this->postJson('/api/v1/pieces', ['title' => 'Al límite', 'tags' => range(900001, 900050)])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['tags.0', 'tags.49']);
+    }
+
     public function test_unknown_uuid_returns_404(): void
     {
         Sanctum::actingAs($this->userWithRole(RoleName::Reader));
