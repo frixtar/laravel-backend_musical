@@ -26,6 +26,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Caché de catálogos
+    |--------------------------------------------------------------------------
+    |
+    | Los listados de géneros, instrumentos y etiquetas se guardan en el store
+    | por defecto (CACHE_STORE: database, redis…) y se invalidan al crear,
+    | modificar o eliminar un registro. El TTL limita la vida de las entradas
+    | obsoletas tras una invalidación.
+    |
+    */
+
+    'cache' => [
+        'catalog_ttl_seconds' => (int) env('CATALOG_CACHE_TTL', 600),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Buscador de piezas
     |--------------------------------------------------------------------------
     |

@@ -10,21 +10,24 @@ use App\Http\Requests\Catalog\CatalogIndexRequest;
 use App\Http\Requests\Catalog\StoreGenreRequest;
 use App\Http\Resources\GenreResource;
 use App\Models\Genre;
+use App\Support\CatalogCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class GenreController extends Controller
 {
-    public function index(CatalogIndexRequest $request): AnonymousResourceCollection
+    /**
+     * Listado cacheado (CatalogCache); se invalida al crear/modificar un registro.
+     */
+    public function index(CatalogIndexRequest $request, CatalogCache $cache): AnonymousResourceCollection
     {
-        $genres = Genre::query()
+        $genres = $cache->remember('genres', $request->cacheParams(), fn () => Genre::query()
             ->with('parent')
             ->when($request->searchPattern(), fn ($query, string $pattern) => $query->where('name', 'ilike', $pattern))
             ->orderBy('name')
-            ->paginate($request->perPage())
-            ->withQueryString();
+            ->paginate($request->perPage()));
 
-        return GenreResource::collection($genres);
+        return GenreResource::collection($genres->withQueryString());
     }
 
     public function store(StoreGenreRequest $request, CreateGenreAction $action): JsonResponse

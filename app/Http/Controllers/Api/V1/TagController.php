@@ -10,20 +10,23 @@ use App\Http\Requests\Catalog\CatalogIndexRequest;
 use App\Http\Requests\Catalog\StoreTagRequest;
 use App\Http\Resources\TagResource;
 use App\Models\Tag;
+use App\Support\CatalogCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class TagController extends Controller
 {
-    public function index(CatalogIndexRequest $request): AnonymousResourceCollection
+    /**
+     * Listado cacheado (CatalogCache); se invalida al crear/modificar un registro.
+     */
+    public function index(CatalogIndexRequest $request, CatalogCache $cache): AnonymousResourceCollection
     {
-        $tags = Tag::query()
+        $tags = $cache->remember('tags', $request->cacheParams(), fn () => Tag::query()
             ->when($request->searchPattern(), fn ($query, string $pattern) => $query->where('name', 'ilike', $pattern))
             ->orderBy('name')
-            ->paginate($request->perPage())
-            ->withQueryString();
+            ->paginate($request->perPage()));
 
-        return TagResource::collection($tags);
+        return TagResource::collection($tags->withQueryString());
     }
 
     public function store(StoreTagRequest $request, CreateTagAction $action): JsonResponse

@@ -27,6 +27,7 @@ class CatalogIndexRequest extends FormRequest
         return [
             'search' => ['sometimes', 'nullable', 'string', 'max:100'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'page' => ['sometimes', 'integer', 'min:1'],
         ];
     }
 
@@ -47,5 +48,19 @@ class CatalogIndexRequest extends FormRequest
     public function perPage(): int
     {
         return $this->integer('per_page', self::DEFAULT_PER_PAGE);
+    }
+
+    /**
+     * Parámetros que distinguen un listado de otro en la caché.
+     *
+     * @return array<string, scalar|null>
+     */
+    public function cacheParams(): array
+    {
+        return [
+            'search' => $this->searchPattern(),
+            'per_page' => $this->perPage(),
+            'page' => $this->integer('page', 1),
+        ];
     }
 }

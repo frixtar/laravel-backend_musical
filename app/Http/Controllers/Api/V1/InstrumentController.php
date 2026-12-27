@@ -10,20 +10,23 @@ use App\Http\Requests\Catalog\CatalogIndexRequest;
 use App\Http\Requests\Catalog\StoreInstrumentRequest;
 use App\Http\Resources\InstrumentResource;
 use App\Models\Instrument;
+use App\Support\CatalogCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class InstrumentController extends Controller
 {
-    public function index(CatalogIndexRequest $request): AnonymousResourceCollection
+    /**
+     * Listado cacheado (CatalogCache); se invalida al crear/modificar un registro.
+     */
+    public function index(CatalogIndexRequest $request, CatalogCache $cache): AnonymousResourceCollection
     {
-        $instruments = Instrument::query()
+        $instruments = $cache->remember('instruments', $request->cacheParams(), fn () => Instrument::query()
             ->when($request->searchPattern(), fn ($query, string $pattern) => $query->where('name', 'ilike', $pattern))
             ->orderBy('name')
-            ->paginate($request->perPage())
-            ->withQueryString();
+            ->paginate($request->perPage()));
 
-        return InstrumentResource::collection($instruments);
+        return InstrumentResource::collection($instruments->withQueryString());
     }
 
     public function store(StoreInstrumentRequest $request, CreateInstrumentAction $action): JsonResponse
