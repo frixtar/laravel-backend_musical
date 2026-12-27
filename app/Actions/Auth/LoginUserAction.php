@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Auth;
 
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
@@ -13,8 +14,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class LoginUserAction
 {
+    public function __construct(private readonly IssueAccessTokenAction $issueToken) {}
+
     /**
-     * @return array{user: User, token: string}
+     * @return array{user: User, token: string, expires_at: CarbonInterface|null}
      *
      * @throws ValidationException
      */
@@ -34,9 +37,6 @@ final class LoginUserAction
             ]);
         }
 
-        return [
-            'user' => $user,
-            'token' => $user->createToken($deviceName)->plainTextToken,
-        ];
+        return ['user' => $user, ...$this->issueToken->execute($user, $deviceName)];
     }
 }

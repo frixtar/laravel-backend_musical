@@ -6,6 +6,7 @@ namespace App\Actions\Auth;
 
 use App\Enums\RoleName;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -13,8 +14,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class RegisterUserAction
 {
+    public function __construct(private readonly IssueAccessTokenAction $issueToken) {}
+
     /**
-     * @return array{user: User, token: string}
+     * @return array{user: User, token: string, expires_at: CarbonInterface|null}
      */
     public function execute(string $name, string $email, string $password, string $deviceName): array
     {
@@ -27,10 +30,7 @@ final class RegisterUserAction
 
             $user->assignRole(RoleName::Reader->value);
 
-            return [
-                'user' => $user,
-                'token' => $user->createToken($deviceName)->plainTextToken,
-            ];
+            return ['user' => $user, ...$this->issueToken->execute($user, $deviceName)];
         });
     }
 }

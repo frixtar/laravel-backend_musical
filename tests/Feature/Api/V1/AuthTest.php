@@ -7,6 +7,7 @@ namespace Tests\Feature\Api\V1;
 use App\Enums\RoleName;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
@@ -125,6 +126,53 @@ class AuthTest extends TestCase
         }
 
         $this->postJson('/api/v1/auth/register', $payload)->assertTooManyRequests();
+    }
+
+    public function test_login_token_expires_after_configured_lifetime(): void
+    {
+        config(['sanctum.expiration' => 60]);
+        $this->freezeSecond();
+        User::factory()->create(['email' => 'caduca@example.com']);
+
+        $response = $this->postJson('/api/v1/auth/login', [
+            'email' => 'caduca@example.com',
+            'password' => 'password',
+        ])->assertOk()
+            ->assertJsonPath('meta.expires_at', now()->addMinutes(60)->toIso8601String());
+
+        $token = $response->json('meta.token');
+        $this->withToken($token)->getJson('/api/v1/auth/me')->assertOk();
+
+        $this->travel(61)->minutes();
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/v1/auth/me')->assertUnauthorized();
+    }
+
+    public function test_register_token_has_expiration(): void
+    {
+        config(['sanctum.expiration' => 120]);
+        $this->freezeSecond();
+
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Con caducidad',
+            'email' => 'registro-caduca@example.com',
+            'password' => 'secreta123',
+            'password_confirmation' => 'secreta123',
+        ])->assertCreated()
+            ->assertJsonPath('meta.expires_at', now()->addMinutes(120)->toIso8601String());
+
+        $this->assertEquals(
+            now()->addMinutes(120),
+            User::where('email', 'registro-caduca@example.com')->firstOrFail()->tokens()->first()?->expires_at,
+        );
+    }
+
+    public function test_tokens_expire_by_default_and_expired_ones_are_pruned_daily(): void
+    {
+        $this->assertGreaterThan(0, config('sanctum.expiration'));
+
+        $commands = collect(app(Schedule::class)->events())->map(fn ($event): string => (string) $event->command);
+        $this->assertTrue($commands->contains(fn (string $command): bool => str_contains($command, 'sanctum:prune-expired')));
     }
 
     public function test_me_requires_authentication(): void

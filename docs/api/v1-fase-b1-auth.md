@@ -68,12 +68,17 @@ Credenciales incorrectas o cuenta desactivada → `422` con error en `email`.
   },
   "meta": {
     "token": "3|Xk9a…",
-    "token_type": "Bearer"
+    "token_type": "Bearer",
+    "expires_at": "2027-01-02T18:30:00+00:00"
   }
 }
 ```
 
 El token solo se entrega aquí: guárdalo y envíalo en `Authorization`.
+
+**Caducidad:** el token vale 7 días por defecto (`SANCTUM_EXPIRATION`, en
+minutos); `meta.expires_at` indica cuándo vence. Después la API responde `401` y
+hay que volver a iniciar sesión. Si se configura sin caducidad, `expires_at` es `null`.
 
 ### GET /auth/me (200)
 
@@ -103,7 +108,7 @@ usuario siguen activas.
 
 | Código | Cuándo                                         | Cuerpo |
 |--------|------------------------------------------------|--------|
-| 401    | Sin token, token inválido o revocado            | `{ "message": "Unauthenticated." }` |
+| 401    | Sin token, token inválido, revocado o caducado  | `{ "message": "Unauthenticated." }` |
 | 403    | Cuenta desactivada con token aún válido         | `{ "message": "Esta cuenta está desactivada." }` |
 | 422    | Validación o credenciales                       | `{ "message": "...", "errors": { "email": ["..."] } }` |
 | 429    | Más de 5 intentos por minuto en login/registro  | `{ "message": "Too Many Attempts." }` |

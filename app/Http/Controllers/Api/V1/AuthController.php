@@ -12,6 +12,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -27,7 +28,7 @@ class AuthController extends Controller
             deviceName: $request->deviceName(),
         );
 
-        return $this->tokenResponse($result['user'], $result['token'], Response::HTTP_CREATED);
+        return $this->tokenResponse($result['user'], $result['token'], $result['expires_at'], Response::HTTP_CREATED);
     }
 
     public function login(LoginRequest $request, LoginUserAction $action): JsonResponse
@@ -38,7 +39,7 @@ class AuthController extends Controller
             deviceName: $request->deviceName(),
         );
 
-        return $this->tokenResponse($result['user'], $result['token'], Response::HTTP_OK);
+        return $this->tokenResponse($result['user'], $result['token'], $result['expires_at'], Response::HTTP_OK);
     }
 
     public function logout(Request $request, LogoutUserAction $action): Response
@@ -53,13 +54,14 @@ class AuthController extends Controller
         return new UserResource($this->authenticatedUser($request));
     }
 
-    private function tokenResponse(User $user, string $token, int $status): JsonResponse
+    private function tokenResponse(User $user, string $token, ?CarbonInterface $expiresAt, int $status): JsonResponse
     {
         return (new UserResource($user))
             ->additional([
                 'meta' => [
                     'token' => $token,
                     'token_type' => 'Bearer',
+                    'expires_at' => $expiresAt?->toIso8601String(),
                 ],
             ])
             ->response()
