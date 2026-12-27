@@ -1,25 +1,31 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Traits\HasRoles;
 
+/**
+ * @property int $id
+ * @property string $name
+ * @property string $email
+ * @property bool $is_active
+ */
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, HasRoles, Notifiable;
 
     /**
-     * The attributes that are mass assignable.
-     *
-     * rol_id no se incluye a propósito: asignarlo en masa permitiría a un usuario
-     * darse el rol de administrador desde un formulario. Asígnalo explícitamente
-     * (p. ej. $user->rol()->associate($rol)) solo desde acciones autorizadas.
+     * is_active no es asignable en masa: solo un administrador puede activar
+     * o desactivar cuentas, de forma explícita.
      *
      * @var list<string>
      */
@@ -30,8 +36,6 @@ class User extends Authenticatable
     ];
 
     /**
-     * The attributes that should be hidden for serialization.
-     *
      * @var list<string>
      */
     protected $hidden = [
@@ -40,8 +44,15 @@ class User extends Authenticatable
     ];
 
     /**
-     * Get the attributes that should be cast.
+     * Valores por defecto alineados con el changelog (is_active DEFAULT true).
      *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_active' => true,
+    ];
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
@@ -49,40 +60,37 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_active' => 'boolean',
         ];
     }
 
     /**
-     * Rol asignado al usuario.
+     * Piezas creadas por el usuario (pieces.created_by).
+     *
+     * @return HasMany<Piece, $this>
      */
-    public function rol(): BelongsTo
+    public function createdPieces(): HasMany
     {
-        return $this->belongsTo(Rol::class, 'rol_id');
+        return $this->hasMany(Piece::class, 'created_by');
     }
 
     /**
-     * Indica si el usuario tiene alguno de los roles indicados.
+     * Piezas aprobadas por el usuario (pieces.approved_by).
+     *
+     * @return HasMany<Piece, $this>
      */
-    public function tieneRol(string ...$roles): bool
+    public function approvedPieces(): HasMany
     {
-        return $this->rol !== null && in_array($this->rol->nombre, $roles, true);
+        return $this->hasMany(Piece::class, 'approved_by');
     }
 
     /**
-     * Indica si el usuario tiene el permiso indicado a través de su rol.
+     * Archivos subidos por el usuario (piece_files.uploaded_by).
+     *
+     * @return HasMany<PieceFile, $this>
      */
-    public function tienePermiso(string $permiso): bool
+    public function uploadedFiles(): HasMany
     {
-        return $this->rol?->tienePermiso($permiso) ?? false;
-    }
-
-    public function esAdministrador(): bool
-    {
-        return $this->tieneRol(Rol::ADMINISTRADOR);
-    }
-
-    public function esMaestro(): bool
-    {
-        return $this->tieneRol(Rol::MAESTRO);
+        return $this->hasMany(PieceFile::class, 'uploaded_by');
     }
 }
