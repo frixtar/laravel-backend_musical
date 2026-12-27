@@ -10,6 +10,7 @@ use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
@@ -207,6 +208,96 @@ class AdminUserTest extends TestCase
         $this->admin->forceFill(['is_active' => false])->save();
 
         $this->getJson('/api/v1/admin/users')->assertForbidden();
+    }
+
+    public function test_admin_creates_a_user_with_roles_and_initial_password(): void
+    {
+        $response = $this->postJson('/api/v1/admin/users', [
+            'name' => '  Nueva Bibliotecaria ',
+            'email' => ' Nueva.Biblio@Example.com ',
+            'password' => 'inicial123',
+            'password_confirmation' => 'inicial123',
+            'roles' => ['librarian', 'collaborator'],
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.name', 'Nueva Bibliotecaria')
+            ->assertJsonPath('data.email', 'nueva.biblio@example.com')
+            ->assertJsonPath('data.is_active', true)
+            ->assertJsonPath('data.permissions', fn (array $permissions): bool => in_array('piece:approve', $permissions, true))
+            ->assertJsonMissingPath('data.password')
+            ->assertJsonMissingPath('token');
+
+        $this->assertEqualsCanonicalizing(['librarian', 'collaborator'], $response->json('data.roles'));
+
+        $user = User::where('email', 'nueva.biblio@example.com')->firstOrFail();
+        $this->assertTrue(Hash::check('inicial123', $user->password));
+        $this->assertNotSame('inicial123', $user->getRawOriginal('password'));
+        $this->assertSame(0, $user->tokens()->count());
+    }
+
+    public function test_created_user_defaults_to_reader_and_can_start_inactive(): void
+    {
+        $this->postJson('/api/v1/admin/users', [
+            'name' => 'Lector Nuevo',
+            'email' => 'lector.nuevo@example.com',
+            'password' => 'inicial123',
+            'password_confirmation' => 'inicial123',
+        ])->assertCreated()->assertJsonPath('data.roles', ['reader']);
+
+        $this->postJson('/api/v1/admin/users', [
+            'name' => 'Pendiente',
+            'email' => 'pendiente@example.com',
+            'password' => 'inicial123',
+            'password_confirmation' => 'inicial123',
+            'is_active' => false,
+        ])->assertCreated()->assertJsonPath('data.is_active', false);
+
+        $this->assertFalse(User::where('email', 'pendiente@example.com')->value('is_active'));
+    }
+
+    public function test_creating_a_user_validates_the_input(): void
+    {
+        User::factory()->create(['email' => 'repetido@example.com']);
+
+        $this->postJson('/api/v1/admin/users', [
+            'name' => '',
+            'email' => 'REPETIDO@example.com',
+            'password' => 'corta',
+            'password_confirmation' => 'otra',
+            'roles' => ['superuser'],
+            'is_active' => 'quizá',
+        ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['name', 'email', 'password', 'roles.0', 'is_active']);
+
+        $this->postJson('/api/v1/admin/users', [
+            'name' => 'Sin roles',
+            'email' => 'sin.roles@example.com',
+            'password' => 'inicial123',
+            'password_confirmation' => 'inicial123',
+            'roles' => [],
+        ])->assertUnprocessable()->assertJsonValidationErrors('roles');
+
+        $this->assertDatabaseMissing('users', ['email' => 'sin.roles@example.com']);
+    }
+
+    public function test_only_user_managers_can_create_users(): void
+    {
+        $payload = [
+            'name' => 'Intruso',
+            'email' => 'intruso@example.com',
+            'password' => 'inicial123',
+            'password_confirmation' => 'inicial123',
+        ];
+
+        Sanctum::actingAs(User::factory()->withRole(RoleName::Librarian)->create());
+        $this->postJson('/api/v1/admin/users', $payload)->assertForbidden();
+
+        $this->app['auth']->forgetGuards();
+        $this->postJson('/api/v1/admin/users', $payload)->assertUnauthorized();
+
+        $this->assertDatabaseMissing('users', ['email' => 'intruso@example.com']);
     }
 
     /**

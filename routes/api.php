@@ -56,6 +56,7 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         // Administración de usuarios.
         Route::prefix('admin')->name('admin.')->middleware('can:user:manage')->group(function (): void {
             Route::get('users', [AdminUserController::class, 'index'])->name('users.index');
+            Route::post('users', [AdminUserController::class, 'store'])->name('users.store');
             Route::patch('users/{user}/status', [AdminUserController::class, 'updateStatus'])->name('users.status');
             Route::put('users/{user}/roles', [AdminUserController::class, 'updateRoles'])->name('users.roles');
         });

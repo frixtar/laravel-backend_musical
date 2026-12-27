@@ -2,7 +2,7 @@
 
 Base URL: `/api/v1` · Bearer de Sanctum de una cuenta activa. Ver también
 [B1](v1-fase-b1-auth.md), [B2](v1-fase-b2-catalogo-piezas.md) y
-[B3](v1-fase-b3-buscador.md).
+[B3](v1-fase-b3-buscador.md). Alta de usuarios: [Fase B5](v1-fase-b5-alta-usuarios.md).
 
 Códigos comunes: `401` sin token · `403` sin permiso o cuenta desactivada ·
 `404` recurso inexistente · `409` transición editorial no válida · `422` validación.
