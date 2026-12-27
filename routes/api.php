@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\AdminUserController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\ComposerController;
 use App\Http\Controllers\Api\V1\GenreController;
@@ -42,6 +43,13 @@ Route::prefix('v1')->name('api.v1.')->group(function (): void {
         Route::apiResource('pieces', PieceController::class);
 
         Route::post('pieces/{piece}/files', [PieceFileController::class, 'store'])->name('pieces.files.store');
+
+        // Administración de usuarios.
+        Route::prefix('admin')->name('admin.')->middleware('can:user:manage')->group(function (): void {
+            Route::get('users', [AdminUserController::class, 'index'])->name('users.index');
+            Route::patch('users/{user}/status', [AdminUserController::class, 'updateStatus'])->name('users.status');
+            Route::put('users/{user}/roles', [AdminUserController::class, 'updateRoles'])->name('users.roles');
+        });
     });
 
     // Descarga: pública para archivos públicos de piezas publicadas; en otro caso
