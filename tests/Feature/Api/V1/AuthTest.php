@@ -116,6 +116,17 @@ class AuthTest extends TestCase
             ->assertTooManyRequests();
     }
 
+    public function test_register_is_rate_limited(): void
+    {
+        $payload = ['name' => 'Sin contraseña válida', 'email' => 'registro-limite@example.com', 'password' => 'corta'];
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/v1/auth/register', $payload)->assertUnprocessable();
+        }
+
+        $this->postJson('/api/v1/auth/register', $payload)->assertTooManyRequests();
+    }
+
     public function test_me_requires_authentication(): void
     {
         $this->getJson('/api/v1/auth/me')->assertUnauthorized();

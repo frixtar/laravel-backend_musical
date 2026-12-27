@@ -294,4 +294,25 @@ class PieceTest extends TestCase
         $this->getJson('/api/v1/pieces/0190a1b2-0000-7000-8000-000000000000')->assertNotFound();
         $this->getJson('/api/v1/pieces/no-es-uuid')->assertNotFound();
     }
+
+    public function test_reader_cannot_delete_pieces(): void
+    {
+        $piece = $this->makePiece($this->userWithRole(RoleName::Collaborator), PieceStatus::Published);
+        Sanctum::actingAs($this->userWithRole(RoleName::Reader));
+
+        $this->deleteJson("/api/v1/pieces/{$piece->uuid}")->assertForbidden();
+
+        $this->assertNotSoftDeleted('pieces', ['id' => $piece->id]);
+    }
+
+    public function test_librarian_deletes_any_piece_including_published(): void
+    {
+        $piece = $this->makePiece($this->userWithRole(RoleName::Collaborator), PieceStatus::Published);
+        Sanctum::actingAs($this->userWithRole(RoleName::Librarian));
+
+        $this->deleteJson("/api/v1/pieces/{$piece->uuid}")->assertNoContent();
+
+        $this->assertSoftDeleted('pieces', ['id' => $piece->id]);
+        $this->getJson("/api/v1/pieces/{$piece->uuid}")->assertNotFound();
+    }
 }
