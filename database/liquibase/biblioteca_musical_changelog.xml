@@ -1,0 +1,388 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+    xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.24.xsd">
+
+    <!-- =================================================================== -->
+    <!-- 1. EXTENSIONES DE POSTGRESQL PARA BÚSQUEDA AVANZADA Y UUID          -->
+    <!-- =================================================================== -->
+    <changeSet id="001-enable-postgres-extensions" author="biblioteca-musical">
+        <sql>CREATE EXTENSION IF NOT EXISTS unaccent;</sql>
+        <sql>CREATE EXTENSION IF NOT EXISTS pg_trgm;</sql>
+        <sql>CREATE EXTENSION IF NOT EXISTS pgcrypto;</sql>
+        <rollback>
+            <sql>DROP EXTENSION IF EXISTS pg_trgm;</sql>
+            <sql>DROP EXTENSION IF EXISTS unaccent;</sql>
+        </rollback>
+    </changeSet>
+
+    <!-- =================================================================== -->
+    <!-- 2. USUARIOS Y CONTROL DE ACCESO (RBAC COMPATIBLE CON SPATIE)        -->
+    <!-- =================================================================== -->
+    <changeSet id="002-create-users-table" author="biblioteca-musical">
+        <createTable tableName="users">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="email" type="VARCHAR(255)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_users_email"/>
+            </column>
+            <column name="email_verified_at" type="TIMESTAMP"/>
+            <column name="password" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="remember_token" type="VARCHAR(100)"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="003-create-rbac-tables-spatie" author="biblioteca-musical">
+        <createTable tableName="permissions">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="guard_name" type="VARCHAR(255)" defaultValue="web">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+        <addUniqueConstraint tableName="permissions" columnNames="name, guard_name" constraintName="uq_permissions_name_guard"/>
+
+        <createTable tableName="roles">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="guard_name" type="VARCHAR(255)" defaultValue="web">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+        <addUniqueConstraint tableName="roles" columnNames="name, guard_name" constraintName="uq_roles_name_guard"/>
+
+        <createTable tableName="model_has_permissions">
+            <column name="permission_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="model_type" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="model_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="model_has_permissions" columnNames="permission_id, model_id, model_type" constraintName="pk_model_has_permissions"/>
+        <addForeignKeyConstraint baseTableName="model_has_permissions" baseColumnNames="permission_id"
+                                 referencedTableName="permissions" referencedColumnNames="id"
+                                 onDelete="CASCADE" constraintName="fk_mhp_permission"/>
+
+        <createTable tableName="model_has_roles">
+            <column name="role_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="model_type" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="model_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="model_has_roles" columnNames="role_id, model_id, model_type" constraintName="pk_model_has_roles"/>
+        <addForeignKeyConstraint baseTableName="model_has_roles" baseColumnNames="role_id"
+                                 referencedTableName="roles" referencedColumnNames="id"
+                                 onDelete="CASCADE" constraintName="fk_mhr_role"/>
+
+        <createTable tableName="role_has_permissions">
+            <column name="permission_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="role_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="role_has_permissions" columnNames="permission_id, role_id" constraintName="pk_role_has_permissions"/>
+        <addForeignKeyConstraint baseTableName="role_has_permissions" baseColumnNames="permission_id"
+                                 referencedTableName="permissions" referencedColumnNames="id"
+                                 onDelete="CASCADE" constraintName="fk_rhp_permission"/>
+        <addForeignKeyConstraint baseTableName="role_has_permissions" baseColumnNames="role_id"
+                                 referencedTableName="roles" referencedColumnNames="id"
+                                 onDelete="CASCADE" constraintName="fk_rhp_role"/>
+    </changeSet>
+
+    <!-- =================================================================== -->
+    <!-- 3. TABLAS DE CATÁLOGO Y CLASIFICACIÓN                               -->
+    <!-- =================================================================== -->
+    <changeSet id="004-create-genres-table" author="biblioteca-musical">
+        <createTable tableName="genres">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="slug" type="VARCHAR(150)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_genres_slug"/>
+            </column>
+            <column name="parent_id" type="BIGINT"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="genres" baseColumnNames="parent_id"
+                                 referencedTableName="genres" referencedColumnNames="id"
+                                 onDelete="SET NULL" constraintName="fk_genres_parent"/>
+    </changeSet>
+
+    <changeSet id="005-create-composers-table" author="biblioteca-musical">
+        <createTable tableName="composers">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="full_name" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="birth_year" type="SMALLINT"/>
+            <column name="death_year" type="SMALLINT"/>
+            <column name="nationality" type="VARCHAR(100)"/>
+            <column name="era" type="VARCHAR(100)"/>
+            <column name="bio" type="TEXT"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="006-create-instruments-table" author="biblioteca-musical">
+        <createTable tableName="instruments">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(150)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_instruments_name"/>
+            </column>
+            <column name="family" type="VARCHAR(100)"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+
+    <changeSet id="007-create-tags-table" author="biblioteca-musical">
+        <createTable tableName="tags">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="slug" type="VARCHAR(100)">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_tags_slug"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+    </changeSet>
+
+    <!-- =================================================================== -->
+    <!-- 4. NÚCLEO: PIEZAS MUSICALES Y ARCHIVOS MULTIMEDIA                   -->
+    <!-- =================================================================== -->
+    <changeSet id="008-create-pieces-table" author="biblioteca-musical">
+        <createTable tableName="pieces">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="uuid" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints nullable="false" unique="true" uniqueConstraintName="uq_pieces_uuid"/>
+            </column>
+            <column name="title" type="VARCHAR(255)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="subtitle" type="VARCHAR(255)"/>
+            <column name="catalog_number" type="VARCHAR(100)"/>
+            <column name="composition_year" type="SMALLINT"/>
+            <column name="musical_key" type="VARCHAR(50)"/>
+            <column name="duration_seconds" type="INTEGER"/>
+            <column name="difficulty_level" type="VARCHAR(30)"/>
+            <column name="status" type="VARCHAR(30)" defaultValue="draft">
+                <constraints nullable="false"/>
+            </column>
+            <column name="metadata" type="JSONB" defaultValueComputed="'{}'::jsonb">
+                <constraints nullable="false"/>
+            </column>
+            <column name="search_vector" type="TSVECTOR"/>
+            <column name="genre_id" type="BIGINT"/>
+            <column name="created_by" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="approved_by" type="BIGINT"/>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="deleted_at" type="TIMESTAMP"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="pieces" baseColumnNames="genre_id"
+                                 referencedTableName="genres" referencedColumnNames="id"
+                                 onDelete="SET NULL" constraintName="fk_pieces_genre"/>
+        <addForeignKeyConstraint baseTableName="pieces" baseColumnNames="created_by"
+                                 referencedTableName="users" referencedColumnNames="id"
+                                 onDelete="RESTRICT" constraintName="fk_pieces_created_by"/>
+        <addForeignKeyConstraint baseTableName="pieces" baseColumnNames="approved_by"
+                                 referencedTableName="users" referencedColumnNames="id"
+                                 onDelete="SET NULL" constraintName="fk_pieces_approved_by"/>
+
+        <sql>
+            ALTER TABLE pieces
+            ADD CONSTRAINT chk_pieces_status
+            CHECK (status IN ('draft', 'pending_review', 'published', 'archived'));
+        </sql>
+    </changeSet>
+
+    <changeSet id="009-create-piece-files-table" author="biblioteca-musical">
+        <createTable tableName="piece_files">
+            <column name="id" type="BIGSERIAL">
+                <constraints primaryKey="true" nullable="false"/>
+            </column>
+            <column name="piece_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="file_type" type="VARCHAR(30)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="label" type="VARCHAR(150)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="disk" type="VARCHAR(30)" defaultValue="s3">
+                <constraints nullable="false"/>
+            </column>
+            <column name="file_path" type="VARCHAR(500)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="mime_type" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="file_size_bytes" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_public" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="uploaded_by" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="created_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+            <column name="updated_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP"/>
+        </createTable>
+
+        <addForeignKeyConstraint baseTableName="piece_files" baseColumnNames="piece_id"
+                                 referencedTableName="pieces" referencedColumnNames="id"
+                                 onDelete="CASCADE" constraintName="fk_piece_files_piece"/>
+        <addForeignKeyConstraint baseTableName="piece_files" baseColumnNames="uploaded_by"
+                                 referencedTableName="users" referencedColumnNames="id"
+                                 onDelete="RESTRICT" constraintName="fk_piece_files_uploaded_by"/>
+    </changeSet>
+
+    <!-- =================================================================== -->
+    <!-- 5. TABLAS PIVOTE (RELACIONES MUCHOS A MUCHOS)                       -->
+    <!-- =================================================================== -->
+    <changeSet id="010-create-pivot-tables" author="biblioteca-musical">
+        <!-- pieces <-> composers -->
+        <createTable tableName="composer_piece">
+            <column name="composer_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="piece_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="contribution_role" type="VARCHAR(50)" defaultValue="composer">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="composer_piece" columnNames="composer_id, piece_id, contribution_role" constraintName="pk_composer_piece"/>
+        <addForeignKeyConstraint baseTableName="composer_piece" baseColumnNames="composer_id"
+                                 referencedTableName="composers" referencedColumnNames="id"
+                                 onDelete="CASCADE" constraintName="fk_cp_composer"/>
+        <addForeignKeyConstraint baseTableName="composer_piece" baseColumnNames="piece_id"
+                                 referencedTableName="pieces" referencedColumnNames="id"
+                                 onDelete="CASCADE" constraintName="fk_cp_piece"/>
+
+        <!-- pieces <-> instruments -->
+        <createTable tableName="instrument_piece">
+            <column name="instrument_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="piece_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="quantity" type="SMALLINT" defaultValueNumeric="1">
+                <constraints nullable="false"/>
+            </column>
+            <column name="is_solo" type="BOOLEAN" defaultValueBoolean="false">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="instrument_piece" columnNames="instrument_id, piece_id" constraintName="pk_instrument_piece"/>
+        <addForeignKeyConstraint baseTableName="instrument_piece" baseColumnNames="instrument_id"
+                                 referencedTableName="instruments" referencedColumnNames="id"
+                                 onDelete="CASCADE" constraintName="fk_ip_instrument"/>
+        <addForeignKeyConstraint baseTableName="instrument_piece" baseColumnNames="piece_id"
+                                 referencedTableName="pieces" referencedColumnNames="id"
+                                 onDelete="CASCADE" constraintName="fk_ip_piece"/>
+
+        <!-- pieces <-> tags -->
+        <createTable tableName="piece_tag">
+            <column name="piece_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+            <column name="tag_id" type="BIGINT">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addPrimaryKey tableName="piece_tag" columnNames="piece_id, tag_id" constraintName="pk_piece_tag"/>
+        <addForeignKeyConstraint baseTableName="piece_tag" baseColumnNames="piece_id"
+                                 referencedTableName="pieces" referencedColumnNames="id"
+                                 onDelete="CASCADE" constraintName="fk_pt_piece"/>
+        <addForeignKeyConstraint baseTableName="piece_tag" baseColumnNames="tag_id"
+                                 referencedTableName="tags" referencedColumnNames="id"
+                                 onDelete="CASCADE" constraintName="fk_pt_tag"/>
+    </changeSet>
+
+    <!-- =================================================================== -->
+    <!-- 6. ÍNDICES DE RENDIMIENTO Y BÚSQUEDA (GIN Y B-TREE)                 -->
+    <!-- =================================================================== -->
+    <changeSet id="011-create-indexes" author="biblioteca-musical">
+        <!-- Índice compuesto para el listado principal del catálogo -->
+        <sql>CREATE INDEX idx_pieces_status_genre_created ON pieces (status, genre_id, created_at DESC) WHERE deleted_at IS NULL;</sql>
+
+        <!-- Índice GIN para Full-Text Search -->
+        <sql>CREATE INDEX idx_pieces_search_vector ON pieces USING GIN (search_vector);</sql>
+
+        <!-- Índice GIN para consultas sobre metadatos dinámicos JSONB -->
+        <sql>CREATE INDEX idx_pieces_metadata ON pieces USING GIN (metadata);</sql>
+
+        <!-- Índices Trigram para tolerancia a errores tipográficos en títulos y compositores -->
+        <sql>CREATE INDEX idx_pieces_title_trgm ON pieces USING GIN (title gin_trgm_ops);</sql>
+        <sql>CREATE INDEX idx_composers_name_trgm ON composers USING GIN (full_name gin_trgm_ops);</sql>
+
+        <rollback>
+            <sql>DROP INDEX IF EXISTS idx_composers_name_trgm;</sql>
+            <sql>DROP INDEX IF EXISTS idx_pieces_title_trgm;</sql>
+            <sql>DROP INDEX IF EXISTS idx_pieces_metadata;</sql>
+            <sql>DROP INDEX IF EXISTS idx_pieces_search_vector;</sql>
+            <sql>DROP INDEX IF EXISTS idx_pieces_status_genre_created;</sql>
+        </rollback>
+    </changeSet>
+
+</databaseChangeLog>

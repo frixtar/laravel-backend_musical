@@ -1,0 +1,53 @@
+# Herramientas locales de la Biblioteca Musical.
+#
+# La base de datos NO vive aquí: usa el contenedor "postgres" del compose de
+# sistema-sicanet-pld (el mismo que ve pgAdmin). Este archivo solo añade:
+#   - liquibase: aplica database/liquibase/biblioteca_musical_changelog.xml
+#   - php:       PHP 8.3 con pdo_pgsql para artisan y los tests
+#
+#   ./scripts/setup-db.sh                         # crea usuario y bases, aplica Liquibase y migraciones
+#   docker compose run --rm php php artisan test  # tests contra biblioteca_test
+#
+# Conexión: dentro de la red Docker → postgres:5432 · desde el equipo → 127.0.0.1:5433
+# Credenciales solo para desarrollo local; nunca reutilizar en otros entornos.
+
+x-db-user: &db_user biblioteca
+x-db-password: &db_password frix123
+
+services:
+  php:
+    build: docker/php
+    profiles: ["tools"]
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USERNAME: *db_user
+      DB_PASSWORD: *db_password
+    volumes:
+      - ./:/app
+    networks:
+      - pld
+
+  liquibase:
+    image: liquibase/liquibase:4.29
+    profiles: ["tools"]
+    environment:
+      LIQUIBASE_COMMAND_USERNAME: *db_user
+      LIQUIBASE_COMMAND_PASSWORD: *db_password
+    volumes:
+      - ./database/liquibase:/liquibase/changelog:ro
+    command:
+      - --search-path=/liquibase/changelog
+      - --changelog-file=biblioteca_musical_changelog.xml
+      - --url=jdbc:postgresql://postgres:5432/${LIQUIBASE_DB:-biblioteca}
+      - update
+    networks:
+      - pld
+
+networks:
+  # Red creada por el compose de sistema-sicanet-pld (donde corren postgres y pgadmin).
+  pld:
+    external: true
+    name: sistema-sicanet-pld_denuncias-net
