@@ -140,7 +140,7 @@ return [
     'prohibited_unless' => ':Attribute no está permitido salvo que :other esté en :values.',
     'prohibits' => ':Attribute impide que :other esté presente.',
     'regex' => 'El formato de :attribute no es válido.',
-    'required' => ':Attribute es obligatorio.',
+    'required' => ':Attribute es un dato obligatorio.',
     'required_array_keys' => ':Attribute debe incluir valores para: :values.',
     'required_if' => ':Attribute es obligatorio cuando :other es :value.',
     'required_if_accepted' => ':Attribute es obligatorio cuando se acepta :other.',

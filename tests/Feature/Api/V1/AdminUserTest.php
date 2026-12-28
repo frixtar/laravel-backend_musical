@@ -270,7 +270,7 @@ class AdminUserTest extends TestCase
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['name', 'email', 'password', 'roles.0', 'is_active'])
-            ->assertJsonPath('errors.name.0', 'El nombre es obligatorio.')
+            ->assertJsonPath('errors.name.0', 'El nombre es un dato obligatorio.')
             ->assertJsonPath('errors.email.0', 'Ese correo electrónico ya está registrado.')
             ->assertJsonFragment(['roles.0' => ['El valor elegido en el rol no es válido.']])
             ->assertJsonPath('errors.is_active.0', 'El estado de la cuenta debe ser verdadero o falso.');
