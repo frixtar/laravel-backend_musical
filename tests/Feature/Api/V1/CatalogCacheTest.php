@@ -11,6 +11,7 @@ use App\Models\Tag;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -38,6 +39,46 @@ class CatalogCacheTest extends TestCase
     private function names(string $uri): array
     {
         return array_column($this->getJson($uri)->assertOk()->json('data'), 'name');
+    }
+
+    /**
+     * Regresión: el paginador cacheado no reutiliza el Host de quien llenó la caché.
+     */
+    public function test_cached_listing_links_use_each_callers_own_host(): void
+    {
+        // URL absoluta también para el segundo usuario: el cliente de test resuelve
+        // las rutas relativas con url(), que conserva el Host de la petición anterior.
+        $origin = 'http://localhost';
+
+        foreach (['tags', 'genres', 'instruments'] as $catalog) {
+            $this->getJson("http://otro-host.invalid/api/v1/{$catalog}?search=khost&per_page=1")
+                ->assertOk()
+                ->assertJsonPath('meta.path', "http://otro-host.invalid/api/v1/{$catalog}");
+
+            $response = $this->getJson("{$origin}/api/v1/{$catalog}?search=khost&per_page=1")
+                ->assertOk()
+                ->assertJsonPath('meta.path', "{$origin}/api/v1/{$catalog}")
+                ->assertJsonPath('links.first', "{$origin}/api/v1/{$catalog}?search=khost&per_page=1&page=1");
+            $this->assertStringNotContainsString('otro-host.invalid', (string) $response->getContent());
+        }
+    }
+
+    /**
+     * Regresión: con el store database, las filas caducadas que nadie vuelve a leer
+     * (claves de una versión invalidada, búsquedas sueltas) se purgan.
+     */
+    public function test_prune_command_deletes_only_expired_database_cache_rows(): void
+    {
+        config(['cache.default' => 'database']);
+        $prefix = Cache::getStore()->getPrefix();
+        Cache::put('kprune:caducada', 'x', 60);
+        Cache::put('kprune:viva', 'x', 3600);
+
+        $this->travel(120)->seconds();
+        $this->artisan('catalog:prune-cache')->assertSuccessful();
+
+        $keys = DB::table('cache')->where('key', 'like', $prefix.'kprune:%')->pluck('key')->all();
+        $this->assertSame([$prefix.'kprune:viva'], $keys);
     }
 
     public function test_tag_listing_is_cached_and_invalidated_on_create(): void

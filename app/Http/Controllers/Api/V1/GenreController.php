@@ -27,7 +27,8 @@ class GenreController extends Controller
             ->orderBy('name')
             ->paginate($request->perPage()));
 
-        return GenreResource::collection($genres->withQueryString());
+        // Ruta del paginador rehecha por petición (ver TagController::index).
+        return GenreResource::collection($genres->withPath($request->url())->withQueryString());
     }
 
     public function store(StoreGenreRequest $request, CreateGenreAction $action): JsonResponse

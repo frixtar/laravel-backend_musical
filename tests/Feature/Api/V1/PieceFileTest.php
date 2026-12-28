@@ -134,6 +134,52 @@ class PieceFileTest extends TestCase
         Storage::disk('local')->assertExists($file->file_path);
     }
 
+    /**
+     * Regresión: una pieza no acumula archivos sin límite; el rechazo no deja ni
+     * fila ni archivo en disco.
+     */
+    public function test_upload_respects_per_piece_file_limit(): void
+    {
+        config(['biblioteca.files.max_per_piece' => 2]);
+        $owner = $this->userWithRole(RoleName::Collaborator);
+        $piece = $this->makePiece($owner);
+        Sanctum::actingAs($owner);
+
+        $this->upload($piece)->assertCreated();
+        $this->upload($piece)->assertCreated();
+        $this->upload($piece)->assertUnprocessable()->assertJsonValidationErrors(['file']);
+
+        $this->assertSame(2, PieceFile::query()->where('piece_id', $piece->id)->count());
+        $this->assertCount(2, Storage::disk('local')->files("pieces/{$piece->uuid}"));
+    }
+
+    /**
+     * Regresión: el total subido por un usuario tiene tope, sumando también los
+     * archivos de sus otras piezas (aunque estén borradas: se conservan).
+     */
+    public function test_upload_respects_per_user_storage_quota(): void
+    {
+        config(['biblioteca.files.quota_mb_per_user' => 1]);
+        $owner = $this->userWithRole(RoleName::Collaborator);
+        $other = $this->makePiece($owner);
+        $this->storeFile($other, $owner, false)
+            ->forceFill(['file_size_bytes' => 1024 * 1024 - 10])
+            ->save();
+        $other->delete();
+        $piece = $this->makePiece($owner);
+        Sanctum::actingAs($owner);
+
+        $this->upload($piece)->assertUnprocessable()->assertJsonValidationErrors(['file']);
+
+        $this->assertSame(0, PieceFile::query()->where('piece_id', $piece->id)->count());
+        $this->assertSame([], Storage::disk('local')->files("pieces/{$piece->uuid}"));
+
+        // Otro usuario no se ve afectado por la cuota ajena.
+        $colleague = $this->userWithRole(RoleName::Collaborator);
+        Sanctum::actingAs($colleague);
+        $this->upload($this->makePiece($colleague))->assertCreated();
+    }
+
     public function test_upload_is_authorized_like_update(): void
     {
         $owner = $this->userWithRole(RoleName::Collaborator);

@@ -10,3 +10,6 @@ Artisan::command('inspire', function () {
 
 // Purga los tokens de Sanctum caducados hace más de 24 horas.
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
+
+// Purga las filas caducadas de la caché en base de datos (listados de catálogo).
+Schedule::command('catalog:prune-cache')->hourly();

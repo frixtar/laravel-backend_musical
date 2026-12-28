@@ -15,6 +15,9 @@ return [
     |       firmada de Laravel que sirve el archivo de forma controlada.
     | max_size_kb: tamaño máximo por archivo, en kilobytes.
     | download_ttl_minutes: validez de las URLs de descarga.
+    | max_per_piece: número máximo de archivos de una pieza.
+    | quota_mb_per_user: total de megabytes que puede haber subido cada usuario
+    |   (cuenta también los archivos de piezas borradas, que se conservan).
     |
     */
 
@@ -22,6 +25,8 @@ return [
         'disk' => env('PIECE_FILES_DISK', 'local'),
         'max_size_kb' => (int) env('PIECE_FILES_MAX_KB', 51200),
         'download_ttl_minutes' => (int) env('PIECE_FILES_URL_TTL', 10),
+        'max_per_piece' => (int) env('PIECE_FILES_MAX_PER_PIECE', 20),
+        'quota_mb_per_user' => (int) env('PIECE_FILES_USER_QUOTA_MB', 2048),
     ],
 
     /*

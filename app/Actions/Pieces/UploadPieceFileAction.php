@@ -12,6 +12,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Throwable;
 
@@ -22,7 +23,8 @@ use Throwable;
  * El archivo se guarda antes de bloquear la pieza (la escritura en disco puede ser
  * lenta). El registro se inserta solo tras releer la pieza bloqueada y reautorizar:
  * si entretanto se publicó y el autor ya no puede editarla, se rechaza y se borra
- * el archivo guardado.
+ * el archivo guardado. Lo mismo si la subida supera los topes de almacenamiento
+ * (biblioteca.files.max_per_piece y quota_mb_per_user).
  */
 final class UploadPieceFileAction
 {
@@ -63,6 +65,7 @@ final class UploadPieceFileAction
 
             $piece = DB::transaction(function () use ($user, $piece, $file): Piece {
                 $locked = $this->lockPiece->execute($user, $piece, 'uploadFile');
+                $this->ensureWithinQuota($locked, $user, $file->file_size_bytes);
                 $file->save();
 
                 return $locked;
@@ -74,5 +77,32 @@ final class UploadPieceFileAction
         }
 
         return $file->setRelation('piece', $piece);
+    }
+
+    /**
+     * Topes de almacenamiento: archivos por pieza y megabytes por usuario.
+     *
+     * Se comprueba con la pieza bloqueada y la fila del usuario bloqueada, así dos
+     * subidas simultáneas (a la misma pieza o a piezas distintas del mismo usuario)
+     * no pueden pasar a la vez el mismo hueco de cuota.
+     */
+    private function ensureWithinQuota(Piece $piece, User $user, int $bytes): void
+    {
+        User::query()->whereKey($user->id)->lockForUpdate()->first();
+
+        $maxFiles = max(1, (int) config('biblioteca.files.max_per_piece'));
+        if (PieceFile::query()->where('piece_id', $piece->id)->count() >= $maxFiles) {
+            throw ValidationException::withMessages([
+                'file' => "La pieza ya tiene el máximo de {$maxFiles} archivos.",
+            ]);
+        }
+
+        $quotaMb = max(1, (int) config('biblioteca.files.quota_mb_per_user'));
+        $used = (int) PieceFile::query()->where('uploaded_by', $user->id)->sum('file_size_bytes');
+        if ($used + $bytes > $quotaMb * 1024 * 1024) {
+            throw ValidationException::withMessages([
+                'file' => "El archivo supera tu cuota de almacenamiento de {$quotaMb} MB.",
+            ]);
+        }
     }
 }

@@ -26,7 +26,8 @@ class InstrumentController extends Controller
             ->orderBy('name')
             ->paginate($request->perPage()));
 
-        return InstrumentResource::collection($instruments->withQueryString());
+        // Ruta del paginador rehecha por petición (ver TagController::index).
+        return InstrumentResource::collection($instruments->withPath($request->url())->withQueryString());
     }
 
     public function store(StoreInstrumentRequest $request, CreateInstrumentAction $action): JsonResponse

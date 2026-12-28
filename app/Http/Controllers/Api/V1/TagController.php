@@ -26,7 +26,9 @@ class TagController extends Controller
             ->orderBy('name')
             ->paginate($request->perPage()));
 
-        return TagResource::collection($tags->withQueryString());
+        // La caché guarda el paginador con la URL de quien la llenó: se rehace con la
+        // de esta petición para no servir enlaces con el Host de otro usuario.
+        return TagResource::collection($tags->withPath($request->url())->withQueryString());
     }
 
     public function store(StoreTagRequest $request, CreateTagAction $action): JsonResponse

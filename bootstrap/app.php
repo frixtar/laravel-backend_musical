@@ -17,6 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Aplica el limitador "api" (AppServiceProvider) a todas las rutas de routes/api.php.
         $middleware->throttleApi();
 
+        // Solo se aceptan peticiones cuyo Host sea el de APP_URL o un subdominio suyo
+        // (Laravel no lo aplica en local ni en los tests). APP_URL debe ser el dominio real.
+        $middleware->trustHosts();
+
         $middleware->alias([
             'active' => EnsureUserIsActive::class,
         ]);
